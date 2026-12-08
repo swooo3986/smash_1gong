@@ -3,7 +3,7 @@ import type { Tile } from '../rules/destruction';
 import { FLOORS, FLOOR_W, FLOOR_H, findTile, isWalkable } from '../rules/floors';
 import { isBreakable } from '../rules/destruction';
 import { makeRng } from '../rules/rng';
-import { newRun, tick, stage, onBreak, onCaught, TIME_LIMIT, MAX_CATCHES, type RunState } from '../rules/run';
+import { newRun, tick, stage, onBreak, onCaught, onChoreDone, onEscape, TIME_LIMIT, MAX_CATCHES, type RunState } from '../rules/run';
 import { FONT, TILE, TILE_ORDER, TILE_COLOR, tileIndex } from './style';
 import { Guard } from './Guard';
 
@@ -36,6 +36,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    // The scene object is reused on "다시 하기", so reset everything a previous run left behind.
+    this.guards = [];
+    this.labels = [];
+    this.layer = undefined as unknown as Phaser.Tilemaps.TilemapLayer;
+    this.lastSwing = -Infinity;
+    this.touchVec = { x: 0, y: 0 };
     this.run = newRun(makeRng(Date.now()));
     this.floors = FLOORS.map(f => f.tiles.map(r => [...r]));
     this.makeTextures();
@@ -144,11 +150,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   startChore() {
-    // Replaced in Task 10.
+    this.scene.launch('chore');
+  }
+
+  /** Called by ChoreScene: back to free, respawn in 과방. */
+  finishChore() {
+    this.run = onChoreDone(this.run);
+    this.loadFloor(6, findTile(FLOORS[6], 'R')!);
   }
 
   endRun() {
-    // Replaced in Task 10.
+    this.scene.stop('chore');
+    this.scene.start('ending', { ending: this.run.ending, grades: this.run.grades });
   }
 
   update(time: number, delta: number) {
@@ -171,6 +184,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.checkStairs();
+    const [px, py] = this.tileAt(this.player.x, this.player.y);
+    if (this.floors[this.floorIndex][py][px] === 'E') {
+      this.run = onEscape(this.run);
+      if (this.run.status === 'ended') { this.endRun(); return; }
+    }
     this.drawHud();
   }
 
