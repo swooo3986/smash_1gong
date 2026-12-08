@@ -3,8 +3,9 @@ import type { Tile } from '../rules/destruction';
 import { FLOORS, FLOOR_W, FLOOR_H, findTile, isWalkable } from '../rules/floors';
 import { isBreakable } from '../rules/destruction';
 import { makeRng } from '../rules/rng';
-import { newRun, tick, stage, onBreak, TIME_LIMIT, MAX_CATCHES, type RunState } from '../rules/run';
+import { newRun, tick, stage, onBreak, onCaught, TIME_LIMIT, MAX_CATCHES, type RunState } from '../rules/run';
 import { FONT, TILE, TILE_ORDER, TILE_COLOR, tileIndex } from './style';
+import { Guard } from './Guard';
 
 const PLAYER_SPEED = 160;
 const SWING_COOLDOWN = 350;
@@ -21,6 +22,7 @@ export class GameScene extends Phaser.Scene {
   moveInput = { x: 0, y: 0 };
   /** Set by TouchControls; used when no key is held. */
   touchVec = { x: 0, y: 0 };
+  guards: Guard[] = [];
 
   private keys!: Record<'up' | 'down' | 'left' | 'right' | 'w' | 'a' | 's' | 'd', Phaser.Input.Keyboard.Key>;
   private hud!: Phaser.GameObjects.Text;
@@ -95,6 +97,8 @@ export class GameScene extends Phaser.Scene {
     g.generateTexture('tiles', TILE * TILE_ORDER.length, TILE);
     g.clear().fillStyle(0xe8590c).fillCircle(16, 16, 12).fillStyle(0xffffff).fillCircle(22, 16, 4);
     g.generateTexture('player', 32, 32);
+    g.clear().fillStyle(0x364fc7).fillCircle(16, 16, 12).fillStyle(0x15206b).fillRect(18, 8, 8, 16);
+    g.generateTexture('guard', 32, 32);
     g.clear().fillStyle(0xffffff).fillRect(0, 0, 6, 6);
     g.generateTexture('spark', 6, 6);
     g.destroy();
@@ -112,6 +116,9 @@ export class GameScene extends Phaser.Scene {
     this.player.setPosition(spawn[0] * TILE + TILE / 2, spawn[1] * TILE + TILE / 2);
     this.stairLock = true;
     this.drawLabels();
+    this.guards.forEach(g => g.destroy());
+    const path = FLOORS[index].guardPath;
+    this.guards = path.length ? [new Guard(this, path)] : [];
   }
 
   private drawLabels() {
@@ -128,9 +135,27 @@ export class GameScene extends Phaser.Scene {
     return [Phaser.Math.Clamp(Math.floor(x / TILE), 0, FLOOR_W - 1), Phaser.Math.Clamp(Math.floor(y / TILE), 0, FLOOR_H - 1)];
   }
 
-  update(_time: number, delta: number) {
+  /** A guard reached the player. */
+  caught() {
+    this.run = onCaught(this.run);
+    this.guards.forEach(g => (g.paused = true));
+    if (this.run.status === 'ended') this.endRun();
+    else this.startChore();
+  }
+
+  startChore() {
+    // Replaced in Task 10.
+  }
+
+  endRun() {
+    // Replaced in Task 10.
+  }
+
+  update(time: number, delta: number) {
     if (this.run.status === 'ended') return;
     this.run = tick(this.run, delta / 1000);
+    if (this.run.status === 'ended') { this.endRun(); return; }
+    this.guards.forEach(g => g.update(time, delta));
 
     const k = this.keys;
     const kx = (+(k.right.isDown || k.d.isDown)) - (+(k.left.isDown || k.a.isDown));
