@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GameScene } from './scenes/GameScene';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   width: 1280,
   height: 704,
@@ -11,3 +11,6 @@ new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [GameScene],
 });
+
+// Dev-only handle for headless checks.
+if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;
