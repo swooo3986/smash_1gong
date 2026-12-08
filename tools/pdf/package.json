@@ -1,0 +1,10 @@
+{
+  "name": "smash-1gong-pdf",
+  "private": true,
+  "description": "기획서/소개 PDF 생성기. fonts/ 에 NanumGothic-{Regular,Bold,ExtraBold}.ttf 를 넣고 실행.",
+  "scripts": {
+    "fonts": "mkdir -p fonts && for w in Regular Bold ExtraBold; do curl -sfL -o fonts/NanumGothic-$w.ttf https://github.com/google/fonts/raw/main/ofl/nanumgothic/NanumGothic-$w.ttf; done",
+    "build": "node md2pdf.js ../../docs/기획서.md ../../docs/제1공학관_부수기_기획서.pdf && node promo.js ../../docs/제1공학관_부수기_소개.pdf"
+  },
+  "dependencies": { "pdfkit": "^0.21.0" }
+}
