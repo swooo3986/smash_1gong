@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import type { Tile } from '../rules/destruction';
 import { FLOORS, FLOOR_W, FLOOR_H, findTile, isWalkable } from '../rules/floors';
+import { isBreakable } from '../rules/destruction';
 import { makeRng } from '../rules/rng';
-import { newRun, tick, stage, TIME_LIMIT, MAX_CATCHES, type RunState } from '../rules/run';
+import { newRun, tick, stage, onBreak, TIME_LIMIT, MAX_CATCHES, type RunState } from '../rules/run';
 import { FONT, TILE, TILE_ORDER, TILE_COLOR, tileIndex } from './style';
 
 const PLAYER_SPEED = 160;
+const SWING_COOLDOWN = 350;
 
 export class GameScene extends Phaser.Scene {
   run!: RunState;
@@ -25,6 +27,7 @@ export class GameScene extends Phaser.Scene {
   /** True while standing on the stair tile we arrived on, so it doesn't fire again. */
   private stairLock = false;
   private labels: Phaser.GameObjects.Text[] = [];
+  private lastSwing = -Infinity;
 
   constructor() {
     super('game');
@@ -43,6 +46,42 @@ export class GameScene extends Phaser.Scene {
     this.hud = this.add.text(12, 6, '', { fontFamily: FONT, fontSize: '18px', color: '#ffffff' })
       .setDepth(100).setScrollFactor(0);
     this.loadFloor(6, findTile(FLOORS[6], 'S')!);
+
+    this.input.keyboard!.on('keydown-SPACE', () => this.swingBat());
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.swingBat(); });
+  }
+
+  /** Hit the tile in front of the player and the two beside it (±45°). */
+  swingBat() {
+    if (this.run.status !== 'free' || this.time.now - this.lastSwing < SWING_COOLDOWN) return;
+    this.lastSwing = this.time.now;
+    const arc = this.add.graphics().setDepth(11).lineStyle(4, 0xffffff, 0.8);
+    arc.beginPath().arc(this.player.x, this.player.y, 30, this.facing - 0.9, this.facing + 0.9).strokePath();
+    this.tweens.add({ targets: arc, alpha: 0, duration: 150, onComplete: () => arc.destroy() });
+
+    const hit = new Set<string>();
+    for (const da of [0, -Math.PI / 4, Math.PI / 4]) {
+      const [tx, ty] = this.tileAt(this.player.x + Math.cos(this.facing + da) * 30, this.player.y + Math.sin(this.facing + da) * 30);
+      if (!hit.has(`${tx},${ty}`)) { hit.add(`${tx},${ty}`); this.breakTile(tx, ty); }
+    }
+  }
+
+  private breakTile(x: number, y: number) {
+    const tile = this.floors[this.floorIndex][y][x];
+    if (!isBreakable(tile)) return;
+    this.floors[this.floorIndex][y][x] = '.';
+    this.layer.putTileAt(tileIndex('.'), x, y);
+    this.run = onBreak(this.run, tile);
+
+    const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2;
+    const flash = this.add.rectangle(cx, cy, TILE, TILE, 0xffffff).setDepth(9);
+    this.tweens.add({ targets: flash, alpha: 0, duration: 120, onComplete: () => flash.destroy() });
+    const bits = this.add.particles(cx, cy, 'spark', {
+      speed: { min: 80, max: 220 }, lifespan: 400, scale: { start: 1, end: 0 }, tint: TILE_COLOR[tile], emitting: false,
+    }).setDepth(9);
+    bits.explode(Phaser.Math.Between(6, 10));
+    this.time.delayedCall(500, () => bits.destroy());
+    this.cameras.main.shake(80, 0.004);
   }
 
   private makeTextures() {
@@ -56,6 +95,8 @@ export class GameScene extends Phaser.Scene {
     g.generateTexture('tiles', TILE * TILE_ORDER.length, TILE);
     g.clear().fillStyle(0xe8590c).fillCircle(16, 16, 12).fillStyle(0xffffff).fillCircle(22, 16, 4);
     g.generateTexture('player', 32, 32);
+    g.clear().fillStyle(0xffffff).fillRect(0, 0, 6, 6);
+    g.generateTexture('spark', 6, 6);
     g.destroy();
   }
 
