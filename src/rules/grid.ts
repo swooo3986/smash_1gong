@@ -1,10 +1,10 @@
 import type { Tile } from './destruction';
-import { isWalkable } from './floors';
+import { isWalkable, isSafe } from './floors';
 
 export type P = [number, number];
 
 /** Guards walk floor tiles but never step into 과방. */
-const guardBlocked = (t: Tile): boolean => !isWalkable(t) || t === 'K';
+const guardBlocked = (t: Tile): boolean => !isWalkable(t) || isSafe(t);
 
 /** First tile of a shortest 4-way path from `from` to `to`, or null if there is none (or already there). */
 export function nextStep(tiles: Tile[][], from: P, to: P, blocked: (t: Tile) => boolean = guardBlocked): P | null {

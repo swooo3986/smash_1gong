@@ -1,4 +1,4 @@
-import { FLOORS, FLOOR_W, FLOOR_H, findTile, isWalkable, parseFloor } from '../src/rules/floors';
+import { FLOORS, FLOOR_W, FLOOR_H, findTile, isWalkable, isSafe, parseFloor } from '../src/rules/floors';
 import { reachable } from './helpers';
 
 test('10 floors of the right size', () => {
@@ -61,4 +61,10 @@ test('every floor: stairs and exits reachable on foot from each other', () => {
 test('parseFloor rejects bad input', () => {
   expect(() => parseFloor(1, ['#?'], [])).toThrow();
   expect(() => parseFloor(1, ['##'], [])).toThrow();
+});
+
+test('과방 floor and its respawn tile are both safe', () => {
+  expect(isSafe('K')).toBe(true);
+  expect(isSafe('R')).toBe(true);
+  for (const t of ['.', 'U', 'D', 'S', 'E'] as const) expect(isSafe(t)).toBe(false);
 });

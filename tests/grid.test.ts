@@ -7,7 +7,10 @@ const room = t(['#######', '#.....#', '#.#w#.#', '#.....#', '#######']);
 test('bfs goes around walls', () => { expect(nextStep(room, [1, 1], [1, 3])).toEqual([1, 2]); });
 test('bfs returns null when unreachable', () => { expect(nextStep(t(['#####', '#.#.#', '#####']), [1, 1], [3, 1])).toBeNull(); });
 test('bfs returns null when already there', () => { expect(nextStep(room, [1, 1], [1, 1])).toBeNull(); });
-test('bfs never enters safe tiles', () => { expect(nextStep(t(['#####', '#.K.#', '#####']), [1, 1], [3, 1])).toBeNull(); });
+test('bfs never enters safe tiles', () => {
+  expect(nextStep(t(['#####', '#.K.#', '#####']), [1, 1], [3, 1])).toBeNull();
+  expect(nextStep(t(['#####', '#.R.#', '#####']), [1, 1], [3, 1])).toBeNull();
+});
 test('bfs with custom blocked lets the player cross 과방', () => {
   expect(nextStep(t(['#####', '#.K.#', '#####']), [1, 1], [3, 1], tl => tl === '#')).toEqual([2, 1]);
 });

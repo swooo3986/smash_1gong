@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { nextStep, canSee, type P } from '../rules/grid';
+import { isSafe } from '../rules/floors';
 import { FONT, TILE } from './style';
 import type { GameScene } from './GameScene';
 
@@ -42,11 +43,11 @@ export class Guard {
     if (this.paused) return;
     const tiles = this.scene.floors[this.scene.floorIndex];
     const player = this.scene.tileAt(this.scene.player.x, this.scene.player.y);
-    const onSafe = tiles[player[1]][player[0]] === 'K';
+    const onSafe = isSafe(tiles[player[1]][player[0]]);
 
     if (time - this.lastLook >= LOOK_EVERY) {
       this.lastLook = time;
-      if (this.scene.run.status === 'free' && canSee(tiles, this.tile, this.facing, player)) {
+      if (this.scene.run.status === 'free' && !onSafe && canSee(tiles, this.tile, this.facing, player)) {
         this.lastSeen = time;
         this.mode = 'chase';
       } else if (this.mode === 'chase' && (onSafe || time - this.lastSeen > GIVE_UP_AFTER)) {

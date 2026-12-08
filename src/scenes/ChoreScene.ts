@@ -33,7 +33,8 @@ export class ChoreScene extends Phaser.Scene {
       }
     };
     counter.setText(`0 / ${PAGES}`);
-    this.input.keyboard!.on('keydown-SPACE', press);
+    // A Key object fires 'down' once per press, so holding SPACE doesn't do the chore for you.
+    this.input.keyboard!.addKey('SPACE').on('down', press);
     this.input.on('pointerdown', press);
   }
 }

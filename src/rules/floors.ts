@@ -23,6 +23,9 @@ const WALKABLE = new Set<Tile>(['.', 'U', 'D', 'S', 'E', 'K', 'R']);
 
 export const isWalkable = (t: Tile): boolean => WALKABLE.has(t);
 
+/** 과방 tiles: guards never enter, chase, or catch here. */
+export const isSafe = (t: Tile): boolean => t === 'K' || t === 'R';
+
 export function parseFloor(level: number, rows: string[], guardPath: [number, number][]): Floor {
   if (rows.length !== FLOOR_H || rows.some(r => r.length !== FLOOR_W)) {
     throw new Error(`floor ${level}: must be ${FLOOR_W}x${FLOOR_H}`);

@@ -3,10 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-    <style>html, body { margin: 0; height: 100%; background: #16181D; touch-action: none; overflow: hidden; }</style>
+    <style>html, body { margin: 0; height: 100%; background: #16181D; touch-action: none; overflow: hidden; }
+      #rotate { display: none; }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate { display: flex; position: fixed; inset: 0; z-index: 10; align-items: center; justify-content: center;
+          background: #16181D; color: #fff; font: bold 22px sans-serif; text-align: center; padding: 24px; }
+      }
+    </style>
     <title>제1공학관 부수기</title>
   </head>
   <body>
+    <div id="rotate">폰을 가로로 돌려 주세요</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

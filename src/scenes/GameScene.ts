@@ -168,6 +168,12 @@ export class GameScene extends Phaser.Scene {
 
   update(time: number, delta: number) {
     if (this.run.status === 'ended') return;
+    // Escape before the timer, so reaching the exit on the last frame still counts.
+    const [px, py] = this.tileAt(this.player.x, this.player.y);
+    if (this.floors[this.floorIndex][py][px] === 'E') {
+      this.run = onEscape(this.run);
+      if (this.run.status === 'ended') { this.endRun(); return; }
+    }
     this.run = tick(this.run, delta / 1000);
     if (this.run.status === 'ended') { this.endRun(); return; }
     this.guards.forEach(g => g.update(time, delta));
@@ -186,11 +192,6 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.checkStairs();
-    const [px, py] = this.tileAt(this.player.x, this.player.y);
-    if (this.floors[this.floorIndex][py][px] === 'E') {
-      this.run = onEscape(this.run);
-      if (this.run.status === 'ended') { this.endRun(); return; }
-    }
     this.drawHud();
   }
 
