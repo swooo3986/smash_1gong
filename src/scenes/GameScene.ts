@@ -6,6 +6,7 @@ import { makeRng } from '../rules/rng';
 import { newRun, tick, stage, onBreak, onCaught, onChoreDone, onEscape, TIME_LIMIT, MAX_CATCHES, type RunState } from '../rules/run';
 import { FONT, TILE, TILE_ORDER, TILE_COLOR, tileIndex } from './style';
 import { Guard } from './Guard';
+import { TouchControls } from './TouchControls';
 
 const PLAYER_SPEED = 160;
 const SWING_COOLDOWN = 350;
@@ -57,6 +58,7 @@ export class GameScene extends Phaser.Scene {
 
     this.input.keyboard!.on('keydown-SPACE', () => this.swingBat());
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (!p.wasTouch) this.swingBat(); });
+    if (this.sys.game.device.input.touch) new TouchControls(this);
   }
 
   /** Hit the tile in front of the player and the two beside it (±45°). */
