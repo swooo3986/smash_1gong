@@ -1,2 +1,4 @@
 node_modules/
 tools/pdf/fonts/
+dist/
+.superpowers/
