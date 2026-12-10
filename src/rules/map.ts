@@ -91,3 +91,13 @@ export function findPath(map: FloorMap, from: Cell, to: Cell, blocked: (c: Cell)
   }
   return [];
 }
+
+export function lineOfSight(a: Vec, b: Vec, opaque: (c: Cell) => boolean): boolean {
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  const steps = Math.ceil(dist / (TILE / 4));
+  for (let i = 1; i < steps; i++) {
+    const p = { x: a.x + ((b.x - a.x) * i) / steps, y: a.y + ((b.y - a.y) * i) / steps };
+    if (opaque(toCell(p))) return false;
+  }
+  return true;
+}
