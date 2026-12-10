@@ -3,7 +3,6 @@ import { cellCenter, TILE, toCell, type Cell, type FloorId, type FloorMap, type 
 export const PLAYER_SPEED = 150;
 export const PLAYER_RADIUS = 10;
 export const MAX_DT_MS = 50;
-const STAIRS_COOLDOWN_MS = 1000;
 
 // 백그라운드에서 돌아온 긴 프레임이 벽을 건너뛰지 않게 한다
 export const clampDt = (ms: number): number => Math.min(ms, MAX_DT_MS);
@@ -26,13 +25,17 @@ export function moveCircle(pos: Vec, delta: Vec, radius: number, solid: (c: Cell
   return { x, y };
 }
 
-export interface Traveler { floor: FloorId; pos: Vec; stairsCooldownMs: number }
+export interface Traveler { floor: FloorId; pos: Vec; stairsHeld: Vec | null }
 
-export function stepStairs(t: Traveler, maps: Record<FloorId, FloorMap>, dtMs: number): Traveler {
-  const cooldown = Math.max(0, t.stairsCooldownMs - dtMs);
+// 계단을 탈 때 밀던 방향을 놓거나 꺾기 전에는 다시 타지 않는다. 시간 제한만 두면 누른 채로 두 층을 오간다
+export function stepStairs(t: Traveler, maps: Record<FloorId, FloorMap>, move: Vec): Traveler {
   const here = toCell(t.pos);
-  const onStairs = maps[t.floor].stairs.some((s) => s.cx === here.cx && s.cy === here.cy);
-  if (!onStairs || cooldown > 0) return { ...t, stairsCooldownMs: cooldown };
+  if (!maps[t.floor].stairs.some((s) => s.cx === here.cx && s.cy === here.cy)) {
+    const held = t.stairsHeld;
+    const stillPushing = held && move.x * held.x + move.y * held.y > 0.5 * Math.hypot(move.x, move.y) * Math.hypot(held.x, held.y);
+    return stillPushing ? t : { ...t, stairsHeld: null };
+  }
+  if (t.stairsHeld) return t;
   const floor: FloorId = t.floor === 7 ? 2 : 7;
-  return { floor, pos: cellCenter(maps[floor].stairsArrival), stairsCooldownMs: STAIRS_COOLDOWN_MS };
+  return { floor, pos: cellCenter(maps[floor].stairsArrival), stairsHeld: move };
 }

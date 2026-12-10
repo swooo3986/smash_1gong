@@ -98,7 +98,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private clubRoom(): Traveler {
-    return { floor: 7, pos: cellCenter(FLOORS[7].playerSpawn!), stairsCooldownMs: 0 };
+    return { floor: 7, pos: cellCenter(FLOORS[7].playerSpawn!), stairsHeld: null };
   }
 
   private updateHud() {
@@ -143,7 +143,7 @@ export class PlayScene extends Phaser.Scene {
     }
     const step = (PLAYER_SPEED * dt) / 1000;
     const pos = moveCircle(this.traveler.pos, { x: move.x * step, y: move.y * step }, PLAYER_RADIUS, (c) => this.isSolid(c));
-    const next = stepStairs({ ...this.traveler, pos }, FLOORS, dt);
+    const next = stepStairs({ ...this.traveler, pos }, FLOORS, move);
     const changed = next.floor !== this.traveler.floor;
     this.traveler = next;
     if (changed) this.enterFloor();
