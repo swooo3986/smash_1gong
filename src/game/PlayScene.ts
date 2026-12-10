@@ -10,6 +10,7 @@ import { createEffects } from './effects';
 import { showEndScreen } from './endScreen';
 import { createHud } from './hud';
 import { createKeyboard, type Controls } from './input';
+import { createTouch } from './touch';
 
 const ICONS: Record<BreakableKind, string> = { desk: '🪑', glass: '🪟', cabinet: '🗄️' };
 const DEBRIS_COLORS: Record<BreakableKind, number> = { desk: 0xa0522d, glass: 0xa5d8ff, cabinet: 0x9775fa };
@@ -32,7 +33,9 @@ export class PlayScene extends Phaser.Scene {
   private occupied = new Map<number, Breakable>();
   private guards: Guard[] = [];
   private guardViews: GuardView[] = [];
-  private readControls!: () => Controls;
+  private readKeys!: () => Controls;
+  private touch!: ReturnType<typeof createTouch>;
+  private showFps = new URLSearchParams(location.search).has('fps');
   private effects!: ReturnType<typeof createEffects>;
   private hud!: ReturnType<typeof createHud>;
   private floorLayer?: Phaser.GameObjects.Container;
@@ -45,13 +48,37 @@ export class PlayScene extends Phaser.Scene {
 
   create() {
     this.traveler = this.clubRoom();
-    this.readControls = createKeyboard(this);
+    this.readKeys = createKeyboard(this);
+    this.touch = createTouch();
     this.effects = createEffects(this);
     this.hud = createHud();
     this.nose = this.add.circle(PLAYER_RADIUS, 0, 4, 0xffffff);
     this.player = this.add.container(0, 0, [this.add.circle(0, 0, PLAYER_RADIUS, 0xf76707), this.nose]).setDepth(10);
     this.cameras.main.setZoom(1.5).startFollow(this.player, true);
     this.enterFloor();
+    this.pauseWhilePortrait();
+  }
+
+  private pauseWhilePortrait() {
+    const portrait = window.matchMedia('(pointer: coarse) and (orientation: portrait)');
+    const apply = () => {
+      if (this.run.outcome !== 'playing') return;
+      this.touch.reset();
+      if (portrait.matches) this.scene.pause();
+      else this.scene.resume();
+    };
+    portrait.addEventListener('change', apply);
+    apply();
+  }
+
+  private readControls(): Controls {
+    const keys = this.readKeys();
+    const touch = this.touch.read();
+    return {
+      move: touch.move.x || touch.move.y ? touch.move : keys.move,
+      attack: keys.attack || touch.attack,
+      swap: keys.swap || touch.swap,
+    };
   }
 
   update(_time: number, delta: number) {
@@ -75,7 +102,13 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private updateHud() {
-    this.hud.update({ floor: this.traveler.floor, level: level(this.destruction.points), tool: this.tool, captures: this.run.captures });
+    this.hud.update({
+      floor: this.traveler.floor,
+      level: level(this.destruction.points),
+      tool: this.tool,
+      captures: this.run.captures,
+      fps: this.showFps ? Math.round(this.game.loop.actualFps) : undefined,
+    });
   }
 
   private checkCaught() {
