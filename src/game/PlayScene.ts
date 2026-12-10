@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { FLOORS } from '../data/floors';
 import { hit, isBroken, level, newDestruction } from '../rules/destruction';
+import { reconcileGuards, updateGuard, VISION, type Guard } from '../rules/guard';
 import { cellCenter, lineOfSight, TILE, toCell, type Breakable, type BreakableKind, type Cell, type Vec } from '../rules/map';
 import { clampDt, moveCircle, PLAYER_RADIUS, PLAYER_SPEED, stepStairs, type Traveler } from '../rules/move';
 import { aimBook, BAT, batTargets, BOOK, type Tool } from '../rules/weapons';
@@ -13,6 +14,7 @@ const DEBRIS_COLORS: Record<BreakableKind, number> = { desk: 0xa0522d, glass: 0x
 
 interface Book { pos: Vec; dir: Vec; travelled: number; view: Phaser.GameObjects.Text }
 interface Attack { at: Vec; noiseRadius: number }
+interface GuardView { cone: Phaser.GameObjects.Graphics; body: Phaser.GameObjects.Text; mark: Phaser.GameObjects.Text }
 
 export class PlayScene extends Phaser.Scene {
   private traveler!: Traveler;
@@ -22,6 +24,10 @@ export class PlayScene extends Phaser.Scene {
   private cooldownMs = 0;
   private books: Book[] = [];
   private objectViews = new Map<string, Phaser.GameObjects.Text>();
+  /** 현재 층에서 아직 안 부서진 것들. 길찾기가 칸마다 묻기 때문에 칸 번호로 찾는다 */
+  private occupied = new Map<number, Breakable>();
+  private guards: Guard[] = [];
+  private guardViews: GuardView[] = [];
   private readControls!: () => Controls;
   private effects!: ReturnType<typeof createEffects>;
   private hud!: ReturnType<typeof createHud>;
@@ -48,7 +54,8 @@ export class PlayScene extends Phaser.Scene {
     const dt = clampDt(delta);
     const controls = this.readControls();
     this.walk(controls.move, dt);
-    this.attack(controls, dt);
+    const attack = this.attack(controls, dt);
+    this.updateGuards(attack, dt);
     this.syncPlayer();
     this.hud.update({ floor: this.traveler.floor, level: level(this.destruction.points), tool: this.tool });
   }
@@ -117,6 +124,7 @@ export class PlayScene extends Phaser.Scene {
     const { broken, gained } = hit(this.destruction, targets);
     for (const t of targets) this.effects.hit(cellCenter(t.cell));
     for (const b of broken) {
+      this.occupied.delete(this.cellIndex(b.cell));
       this.objectViews.get(b.id)?.destroy();
       this.objectViews.delete(b.id);
       this.effects.smash(cellCenter(b.cell), DEBRIS_COLORS[b.kind]);
@@ -124,13 +132,66 @@ export class PlayScene extends Phaser.Scene {
     if (gained) this.effects.float(cellCenter(broken[0].cell), `+${gained}`);
   }
 
-  /** 현재 층에서 아직 안 부서진 것들 */
+  private updateGuards(attack: Attack | null, dt: number) {
+    const map = FLOORS[this.traveler.floor];
+    const here = toCell(this.traveler.pos);
+    const lvl = level(this.destruction.points);
+    this.guards = reconcileGuards(this.guards, map, lvl, this.traveler.pos).map((g) =>
+      updateGuard(g, {
+        map,
+        level: lvl,
+        player: this.traveler.pos,
+        playerInClub: map.club[here.cy][here.cx],
+        attack,
+        blocked: (c) => this.isSolid(c) || (map.club[c.cy]?.[c.cx] ?? false),
+        opaque: (c) => this.isWall(c),
+        random: Math.random,
+      }, dt),
+    );
+    this.drawGuards();
+  }
+
+  private drawGuards() {
+    this.guards.forEach((g, i) => {
+      const view = (this.guardViews[i] ??= {
+        cone: this.add.graphics().setDepth(8),
+        body: this.add.text(0, 0, '👮', { fontSize: '22px', padding: { top: 4 } }).setOrigin(0.5).setDepth(9),
+        mark: this.add
+          .text(0, 0, '', { fontSize: '22px', fontStyle: 'bold', color: '#ffd43b', stroke: '#000000', strokeThickness: 5 })
+          .setOrigin(0.5)
+          .setDepth(13),
+      });
+      const angle = Math.atan2(g.facing.y, g.facing.x);
+      view.cone
+        .clear()
+        .fillStyle(g.mode === 'chase' ? 0xff3b30 : 0xffe066, 0.22)
+        .slice(g.pos.x, g.pos.y, VISION.range, angle - VISION.halfAngle, angle + VISION.halfAngle)
+        .fillPath();
+      view.body.setPosition(g.pos.x, g.pos.y);
+      view.mark.setPosition(g.pos.x, g.pos.y - 24).setText(g.mode === 'chase' ? '!' : g.mode === 'investigate' ? '?' : '');
+    });
+  }
+
+  private clearGuards() {
+    for (const v of this.guardViews) {
+      v.cone.destroy();
+      v.body.destroy();
+      v.mark.destroy();
+    }
+    this.guardViews = [];
+    this.guards = [];
+  }
+
   private standing(): Breakable[] {
-    return FLOORS[this.traveler.floor].breakables.filter((b) => !isBroken(this.destruction, b));
+    return [...this.occupied.values()];
+  }
+
+  private cellIndex(c: Cell): number {
+    return c.cy * FLOORS[this.traveler.floor].width + c.cx;
   }
 
   private objectAt(c: Cell): Breakable | undefined {
-    return this.standing().find((b) => b.cell.cx === c.cx && b.cell.cy === c.cy);
+    return this.occupied.get(this.cellIndex(c));
   }
 
   private isWall(c: Cell): boolean {
@@ -152,6 +213,8 @@ export class PlayScene extends Phaser.Scene {
     this.books.forEach((b) => b.view.destroy());
     this.books = [];
     this.objectViews.clear();
+    this.clearGuards();
+    this.occupied = new Map(map.breakables.filter((b) => !isBroken(this.destruction, b)).map((b) => [this.cellIndex(b.cell), b]));
     const tiles = this.add.graphics();
     this.floorLayer = this.add.container(0, 0, [tiles]);
 
