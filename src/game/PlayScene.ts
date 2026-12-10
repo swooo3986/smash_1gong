@@ -4,8 +4,10 @@ import { hit, isBroken, level, newDestruction } from '../rules/destruction';
 import { reconcileGuards, updateGuard, VISION, type Guard } from '../rules/guard';
 import { cellCenter, lineOfSight, TILE, toCell, type Breakable, type BreakableKind, type Cell, type Vec } from '../rules/map';
 import { clampDt, moveCircle, PLAYER_RADIUS, PLAYER_SPEED, stepStairs, type Traveler } from '../rules/move';
+import { capture, escape, isCaught, MAX_CAPTURES, newRun, score, tick } from '../rules/run';
 import { aimBook, BAT, batTargets, BOOK, type Tool } from '../rules/weapons';
 import { createEffects } from './effects';
+import { showEndScreen } from './endScreen';
 import { createHud } from './hud';
 import { createKeyboard, type Controls } from './input';
 
@@ -17,6 +19,8 @@ interface Attack { at: Vec; noiseRadius: number }
 interface GuardView { cone: Phaser.GameObjects.Graphics; body: Phaser.GameObjects.Text; mark: Phaser.GameObjects.Text }
 
 export class PlayScene extends Phaser.Scene {
+  private run = newRun();
+  private brokenThisFrame = 0;
   private traveler!: Traveler;
   private facing: Vec = { x: 1, y: 0 };
   private destruction = newDestruction();
@@ -40,7 +44,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   create() {
-    this.traveler = { floor: 7, pos: cellCenter(FLOORS[7].playerSpawn!), stairsCooldownMs: 0 };
+    this.traveler = this.clubRoom();
     this.readControls = createKeyboard(this);
     this.effects = createEffects(this);
     this.hud = createHud();
@@ -53,11 +57,50 @@ export class PlayScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     const dt = clampDt(delta);
     const controls = this.readControls();
+    this.run = tick(this.run, dt);
+    this.brokenThisFrame = 0;
     this.walk(controls.move, dt);
     const attack = this.attack(controls, dt);
     this.updateGuards(attack, dt);
+    if (this.guards.some((g) => g.mode === 'chase')) this.run.spotted = true;
+    else this.run.quietBreaks += this.brokenThisFrame;
+    this.checkCaught();
+    this.checkExit();
     this.syncPlayer();
-    this.hud.update({ floor: this.traveler.floor, level: level(this.destruction.points), tool: this.tool });
+    this.updateHud();
+  }
+
+  private clubRoom(): Traveler {
+    return { floor: 7, pos: cellCenter(FLOORS[7].playerSpawn!), stairsCooldownMs: 0 };
+  }
+
+  private updateHud() {
+    this.hud.update({ floor: this.traveler.floor, level: level(this.destruction.points), tool: this.tool, captures: this.run.captures });
+  }
+
+  private checkCaught() {
+    if (!isCaught(this.guards, this.traveler.pos)) return;
+    const before = this.run.captures;
+    this.run = capture(this.run);
+    if (this.run.captures === before) return;
+    if (this.run.outcome === 'grad') return this.finish('grad');
+    this.hud.banner(`잡혔다! (${this.run.captures}/${MAX_CAPTURES})`);
+    this.traveler = this.clubRoom();
+    this.enterFloor();
+  }
+
+  private checkExit() {
+    if (this.run.outcome !== 'playing') return;
+    const here = toCell(this.traveler.pos);
+    if (!FLOORS[this.traveler.floor].exit.some((e) => e.cx === here.cx && e.cy === here.cy)) return;
+    this.run = escape(this.run);
+    this.finish('escaped');
+  }
+
+  private finish(outcome: 'escaped' | 'grad') {
+    this.updateHud();
+    this.scene.pause();
+    showEndScreen(outcome, score(this.run, this.destruction.points), level(this.destruction.points));
   }
 
   private walk(move: Vec, dt: number) {
@@ -122,6 +165,7 @@ export class PlayScene extends Phaser.Scene {
 
   private strike(targets: Breakable[]) {
     const { broken, gained } = hit(this.destruction, targets);
+    this.brokenThisFrame += broken.length;
     for (const t of targets) this.effects.hit(cellCenter(t.cell));
     for (const b of broken) {
       this.occupied.delete(this.cellIndex(b.cell));

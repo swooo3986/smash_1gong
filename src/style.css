@@ -27,3 +27,66 @@ body {
   font-weight: 700;
   pointer-events: none;
 }
+
+#banner {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 24px;
+  border-radius: 12px;
+  background: rgb(201 42 42 / 92%);
+  font-size: 24px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#end {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  overflow: auto;
+  background: rgb(10 12 16 / 92%);
+  text-align: center;
+}
+
+#end h1,
+#end p {
+  margin: 0;
+}
+
+#end .score {
+  font-size: 40px;
+  font-weight: 800;
+  color: #ffd43b;
+}
+
+#end .buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+#end button {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 10px;
+  background: #e8590c;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#end textarea {
+  width: min(90vw, 480px);
+  height: 64px;
+}
