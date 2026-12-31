@@ -33,3 +33,25 @@ it('has enough to break to reach destruction level 10', () => {
   const total = ids.flatMap((id) => FLOORS[id].breakables).reduce((n, b) => n + KINDS[b.kind].points, 0);
   expect(total).toBeGreaterThanOrEqual(900);
 });
+
+it.each(ids)('%iF corridor runs all the way around the rooms without breaking anything', (id) => {
+  const m = FLOORS[id];
+  const inRooms = (c: Cell) => c.cx >= 6 && c.cx <= 33 && c.cy >= 4 && c.cy <= 19;
+  const standing = new Set(m.breakables.map((b) => `${b.cell.cx},${b.cell.cy}`));
+  const blocked = (c: Cell) => wall(m)(c) || inRooms(c) || standing.has(`${c.cx},${c.cy}`);
+  const corners = [{ cx: 5, cy: 3 }, { cx: 34, cy: 3 }, { cx: 34, cy: 20 }, { cx: 5, cy: 20 }];
+  corners.forEach((from, i) => {
+    const to = corners[(i + 1) % 4];
+    // 곧장 간 거리와 같아야 그 변이 막히지 않은 것이다
+    expect(findPath(m, from, to, blocked)).toHaveLength(Math.abs(from.cx - to.cx) + Math.abs(from.cy - to.cy));
+  });
+});
+
+it.each(ids)('%iF every room can be entered without breaking anything', (id) => {
+  const m = FLOORS[id];
+  const standing = new Set(m.breakables.map((b) => `${b.cell.cx},${b.cell.cy}`));
+  const blocked = (c: Cell) => wall(m)(c) || standing.has(`${c.cx},${c.cy}`);
+  for (const cy of [8, 15]) for (const cx of [10, 19, 28]) {
+    expect(findPath(m, m.stairsArrival, { cx, cy }, blocked).length).toBeGreaterThan(0);
+  }
+});
