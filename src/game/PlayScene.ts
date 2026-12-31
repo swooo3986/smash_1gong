@@ -4,8 +4,9 @@ import { hit, isBroken, level, newDestruction } from '../rules/destruction';
 import { reconcileGuards, updateGuard, VISION, type Guard } from '../rules/guard';
 import { cellCenter, lineOfSight, TILE, toCell, type Breakable, type BreakableKind, type Cell, type Vec } from '../rules/map';
 import { clampDt, moveCircle, PLAYER_RADIUS, PLAYER_SPEED, stepStairs, type Traveler } from '../rules/move';
-import { capture, escape, isCaught, MAX_CAPTURES, newRun, score, tick } from '../rules/run';
+import { capture, escape, isCaught, newRun, score, tick } from '../rules/run';
 import { aimBook, BAT, batTargets, BOOK, type Tool } from '../rules/weapons';
+import { showChoreScreen } from './choreScreen';
 import { createEffects } from './effects';
 import { showEndScreen } from './endScreen';
 import { createHud } from './hud';
@@ -21,6 +22,10 @@ interface GuardView { cone: Phaser.GameObjects.Graphics; body: Phaser.GameObject
 
 export class PlayScene extends Phaser.Scene {
   private run = newRun();
+  /** 잡일 화면이 떠 있는 동안에는 시간만 흐른다 */
+  private doingChore = false;
+  /** 잡일을 끝낸 마지막 누름이 공격이 되지 않게, 손을 뗄 때까지 공격을 막는다 */
+  private attackLocked = false;
   private brokenThisFrame = 0;
   private traveler!: Traveler;
   private facing: Vec = { x: 1, y: 0 };
@@ -85,6 +90,9 @@ export class PlayScene extends Phaser.Scene {
     const dt = clampDt(delta);
     const controls = this.readControls();
     this.run = tick(this.run, dt);
+    if (this.doingChore) return;
+    if (!controls.attack) this.attackLocked = false;
+    else if (this.attackLocked) controls.attack = false;
     this.brokenThisFrame = 0;
     this.walk(controls.move, dt);
     const attack = this.attack(controls, dt);
@@ -117,13 +125,17 @@ export class PlayScene extends Phaser.Scene {
     this.run = capture(this.run);
     if (this.run.captures === before) return;
     if (this.run.outcome === 'grad') return this.finish('grad');
-    this.hud.banner(`잡혔다! (${this.run.captures}/${MAX_CAPTURES})`);
-    this.traveler = this.clubRoom();
-    this.enterFloor();
+    this.doingChore = true;
+    showChoreScreen(this.run.captures, () => {
+      this.doingChore = false;
+      this.attackLocked = true;
+      this.traveler = this.clubRoom();
+      this.enterFloor();
+    });
   }
 
   private checkExit() {
-    if (this.run.outcome !== 'playing') return;
+    if (this.run.outcome !== 'playing' || this.doingChore) return;
     const here = toCell(this.traveler.pos);
     if (!FLOORS[this.traveler.floor].exit.some((e) => e.cx === here.cx && e.cy === here.cy)) return;
     this.run = escape(this.run);
