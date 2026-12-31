@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FLOORS } from '../data/floors';
+import { FLOORS, ROOMS } from '../data/floors';
 import { hit, isBroken, level, newDestruction } from '../rules/destruction';
 import { reconcileGuards, updateGuard, VISION, type Guard } from '../rules/guard';
 import { cellCenter, lineOfSight, TILE, toCell, type Breakable, type BreakableKind, type Cell, type Vec } from '../rules/map';
@@ -321,6 +321,7 @@ export class PlayScene extends Phaser.Scene {
         this.add.text(at.x, at.y, text, { fontSize: '14px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5),
       );
     if (map.playerSpawn) label(cellCenter({ cx: map.playerSpawn.cx, cy: map.playerSpawn.cy - 2 }), '과방');
+    for (const r of ROOMS[map.id]) label(cellCenter(r.cell), r.name);
     if (map.stairs[0]) label(cellCenter({ cx: map.stairs[0].cx - 1, cy: map.stairs[0].cy - 1 }), '계단');
     if (map.exit[0]) label(cellCenter({ cx: map.exit[0].cx + 1, cy: map.exit[0].cy - 1 }), '출구');
 
