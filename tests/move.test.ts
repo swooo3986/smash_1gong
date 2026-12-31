@@ -19,7 +19,7 @@ const right = { x: 1, y: 0 };
 const still = { x: 0, y: 0 };
 
 it('holding the same direction after the stairs never sends you back', () => {
-  let t: Traveler = { floor: 7, pos: cellCenter({ cx: 37, cy: 11 }), stairsHeld: null };
+  let t: Traveler = { floor: 7, pos: cellCenter({ ...FLOORS[7].stairs[0], cx: 37 }), stairsHeld: null };
   const changes: number[] = [];
   for (let i = 0; i < 300; i++) {
     // 조이스틱은 세기와 각도가 흔들린다

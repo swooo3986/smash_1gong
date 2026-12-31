@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
-import { FLOORS } from '../src/data/floors';
+import { FLOORS, ROOMS } from '../src/data/floors';
 import { findPath, KINDS, type Cell, type FloorMap } from '../src/rules/map';
 
 const ids = [7, 2] as const;
 const wall = (m: FloorMap) => (c: Cell) => m.walls[c.cy]?.[c.cx] ?? true;
 const dist = (a: Cell, b: Cell) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
 
-it.each(ids)('%iF is 40x24 with 4+ guard spawns', (id) => {
-  expect([FLOORS[id].width, FLOORS[id].height]).toEqual([40, 24]);
+it.each(ids)('%iF is 40x34 with 4+ guard spawns', (id) => {
+  expect([FLOORS[id].width, FLOORS[id].height]).toEqual([40, 34]);
   expect(FLOORS[id].guardSpawns.length).toBeGreaterThanOrEqual(4);
 });
 
@@ -36,10 +36,10 @@ it('has enough to break to reach destruction level 10', () => {
 
 it.each(ids)('%iF corridor runs all the way around the rooms without breaking anything', (id) => {
   const m = FLOORS[id];
-  const inRooms = (c: Cell) => c.cx >= 6 && c.cx <= 33 && c.cy >= 4 && c.cy <= 19;
+  const inRooms = (c: Cell) => c.cx >= 6 && c.cx <= 33 && c.cy >= 9 && c.cy <= 24;
   const standing = new Set(m.breakables.map((b) => `${b.cell.cx},${b.cell.cy}`));
   const blocked = (c: Cell) => wall(m)(c) || inRooms(c) || standing.has(`${c.cx},${c.cy}`);
-  const corners = [{ cx: 5, cy: 3 }, { cx: 34, cy: 3 }, { cx: 34, cy: 20 }, { cx: 5, cy: 20 }];
+  const corners = [{ cx: 5, cy: 8 }, { cx: 34, cy: 8 }, { cx: 34, cy: 25 }, { cx: 5, cy: 25 }];
   corners.forEach((from, i) => {
     const to = corners[(i + 1) % 4];
     // 곧장 간 거리와 같아야 그 변이 막히지 않은 것이다
@@ -51,7 +51,13 @@ it.each(ids)('%iF every room can be entered without breaking anything', (id) => 
   const m = FLOORS[id];
   const standing = new Set(m.breakables.map((b) => `${b.cell.cx},${b.cell.cy}`));
   const blocked = (c: Cell) => wall(m)(c) || standing.has(`${c.cx},${c.cy}`);
-  for (const cy of [8, 15]) for (const cx of [10, 19, 28]) {
-    expect(findPath(m, m.stairsArrival, { cx, cy }, blocked).length).toBeGreaterThan(0);
+  const inner = [13, 20].flatMap((cy) => [10, 19, 28].map((cx) => ({ cx, cy })));
+  for (const cell of [...inner, ...ROOMS[id].map((r) => r.cell)]) {
+    expect(findPath(m, m.stairsArrival, cell, blocked).length).toBeGreaterThan(0);
   }
+});
+
+it.each(ids)('%iF has both professor offices and classrooms along the outer wall', (id) => {
+  expect(ROOMS[id].filter((r) => r.name === '교수 연구실').length).toBeGreaterThan(0);
+  expect(ROOMS[id].filter((r) => r.name.startsWith('강의실')).length).toBeGreaterThan(0);
 });
